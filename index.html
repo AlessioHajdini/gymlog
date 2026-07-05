@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#EDEFF1">
+<title>Log Progressione</title>
+<style>
+  :root{
+    --paper:#EDEFF1; --card:#FFF; --ink:#14171A; --muted:#6A7177;
+    --line:#D4D8DB; --line-soft:#E5E8EA;
+    --fail:#D8382B; --fail-bg:#FBEAE8;
+    --hold:#1F5FA6; --hold-bg:#E7EFF7;
+    --heavy:#1F3A52; --heavy-bg:#E3E9EE;
+    --core:#7A6A2F; --core-bg:#F2EEDD;
+    --up:#2E8B57; --up-bg:#E5F2EB;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;
+    --disp:"Helvetica Neue",-apple-system,"Arial Narrow",Arial,sans-serif;
+    --body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--paper);color:var(--ink);font-family:var(--body);line-height:1.4;
+    padding:12px 10px calc(20px + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:560px;margin:0 auto;}
+
+  header{border-bottom:3px solid var(--ink);padding-bottom:8px;margin-bottom:10px;
+    display:flex;align-items:flex-end;gap:8px;}
+  header .hgroup{flex:1;min-width:0;}
+  .kicker{font-family:var(--mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:0 0 2px;}
+  h1{font-family:var(--disp);font-weight:800;font-size:22px;line-height:1;letter-spacing:-.01em;text-transform:uppercase;margin:0;}
+  #btnManage{font-family:var(--mono);font-size:11px;font-weight:700;border:1px solid var(--ink);
+    background:var(--ink);color:#fff;border-radius:2px;padding:8px 12px;cursor:pointer;}
+
+  #schedaBar{display:flex;gap:6px;align-items:center;margin-bottom:8px;}
+  #schedaSel{flex:1;font-family:var(--mono);font-size:12px;padding:8px;border:1px solid var(--line);
+    border-radius:2px;background:var(--card);color:var(--ink);min-width:0;}
+  #dateLbl{font-family:var(--mono);font-size:10px;color:var(--muted);white-space:nowrap;}
+
+  #tabs{display:flex;gap:4px;overflow-x:auto;margin:0 -10px 12px;padding:0 10px 4px;-webkit-overflow-scrolling:touch;}
+  .tab{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.06em;white-space:nowrap;
+    border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:2px;
+    padding:9px 12px;cursor:pointer;flex:0 0 auto;}
+  .tab.on{background:var(--ink);color:#fff;border-color:var(--ink);}
+  .tab .tt{font-weight:400;opacity:.75;}
+
+  .exCard{background:var(--card);border:1px solid var(--line);border-radius:2px;margin-bottom:10px;padding:10px 10px 8px;}
+  .exHead{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;}
+  .exName{font-weight:700;font-size:14px;flex:1;min-width:0;cursor:pointer;}
+  .exName small{color:var(--muted);font-weight:400;}
+  .exTarget{font-family:var(--mono);font-size:11px;color:#2A2F33;white-space:nowrap;}
+  .pill{font-family:var(--mono);font-size:9px;font-weight:700;padding:2px 6px;border-radius:2px;white-space:nowrap;}
+  .pill.fail{background:var(--fail-bg);color:var(--fail);}
+  .pill.hold{background:var(--hold-bg);color:var(--hold);}
+  .pill.heavy{background:var(--heavy-bg);color:var(--heavy);}
+  .pill.core{background:var(--core-bg);color:var(--core);}
+
+  .lastLine{display:flex;align-items:center;gap:6px;margin:6px 0 4px;font-family:var(--mono);font-size:10.5px;color:var(--muted);flex-wrap:wrap;}
+  .lastLine .up{background:var(--up-bg);color:var(--up);font-weight:700;padding:2px 6px;border-radius:2px;}
+  .lastLine .stay{color:var(--muted);}
+  .lastLine button{font-family:var(--mono);font-size:9.5px;border:1px solid var(--line);background:#F6F7F8;
+    color:#2A2F33;border-radius:2px;padding:3px 7px;cursor:pointer;margin-left:auto;}
+
+  .setGrid{display:grid;grid-template-columns:26px 1fr 1fr 64px;gap:5px;margin-top:4px;align-items:center;}
+  .setGrid .lab{font-family:var(--mono);font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;text-align:center;}
+  .setGrid .sn{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center;}
+  .setGrid input{width:100%;font-family:var(--mono);font-size:15px;padding:9px 6px;border:1px solid var(--line);
+    border-radius:2px;background:#FDFDFD;color:var(--ink);text-align:center;-moz-appearance:textfield;}
+  .setGrid input::-webkit-outer-spin-button,.setGrid input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+  .setGrid input:focus{outline:2px solid var(--hold);border-color:var(--hold);}
+  .setGrid input.done{background:#F2F8F4;border-color:#BFDCCB;}
+  .setGrid input.ghost::placeholder{color:#AEB4B9;}
+
+  #overlay{position:fixed;inset:0;background:rgba(20,23,26,.5);display:none;align-items:flex-end;justify-content:center;z-index:10;}
+  #overlay.show{display:flex;}
+  #sheet{background:var(--paper);width:100%;max-width:560px;max-height:88vh;overflow-y:auto;border-radius:8px 8px 0 0;
+    padding:16px 14px calc(20px + env(safe-area-inset-bottom));}
+  #sheet h2{font-family:var(--disp);text-transform:uppercase;font-size:16px;margin:0 0 12px;display:flex;align-items:center;}
+  #sheet h2 button{margin-left:auto;font-size:13px;border:none;background:none;color:var(--muted);cursor:pointer;font-family:var(--mono);}
+  .mSec{background:var(--card);border:1px solid var(--line);border-radius:2px;padding:12px;margin-bottom:10px;}
+  .mSec h3{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;}
+  .mSec p{font-size:12px;color:#4A5055;margin:0 0 8px;}
+  .btn{font-family:var(--mono);font-size:11px;font-weight:700;border:1px solid var(--ink);background:var(--ink);
+    color:#fff;border-radius:2px;padding:10px 14px;cursor:pointer;width:100%;margin-top:2px;}
+  .btn.ghostb{background:var(--card);color:var(--ink);}
+  .btn.danger{background:var(--fail);border-color:var(--fail);}
+  textarea{width:100%;min-height:110px;font-family:var(--mono);font-size:11px;border:1px solid var(--line);
+    border-radius:2px;padding:8px;background:#FDFDFD;color:var(--ink);}
+  .histTable{width:100%;border-collapse:collapse;font-size:12px;}
+  .histTable th{font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+    text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);}
+  .histTable td{padding:6px;border-bottom:1px solid var(--line-soft);font-family:var(--mono);font-size:11px;}
+  .histTable td.up{color:var(--up);font-weight:700;}
+  .empty{text-align:center;color:var(--muted);font-family:var(--mono);font-size:11px;padding:24px 0;}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;
+    font-family:var(--mono);font-size:11px;padding:9px 14px;border-radius:2px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:20;max-width:90vw;text-align:center;}
+  #toast.show{opacity:1;}
+  footer{margin-top:18px;font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase;text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="hgroup">
+      <p class="kicker">Log progressione</p>
+      <h1>Batti il log</h1>
+    </div>
+    <button id="btnManage">SCHEDE ⋯</button>
+  </header>
+
+  <div id="schedaBar">
+    <select id="schedaSel"></select>
+    <span id="dateLbl"></span>
+  </div>
+
+  <div id="tabs"></div>
+  <div id="dayView"></div>
+
+  <footer>carico × reps × RIR · a RIR costante · settimana dopo settimana</footer>
+</div>
+
+<div id="overlay"><div id="sheet"></div></div>
+<div id="toast"></div>
+
+<input type="file" id="fileHtml" accept=".html,.htm,text/html" hidden>
+<input type="file" id="fileBackup" accept=".json,application/json" hidden>
+
+<script>
+"use strict";
+/* ============================== STATO ============================== */
+const LS_KEY = "gymlog.v1";
+const DEFAULT_SCHEDA = {
+  id:"default-giu-2026",
+  name:"Ipertrofia · Giu 2026",
+  days:[
+    {code:"LUN",title:"Upper A",exercises:[
+      {name:"Chest Press inclinata",sets:3,repMin:6,repMax:8,rec:120,effort:"hold",effortLbl:"RIR 1–2"},
+      {name:"Pec Deck (croci a macchina)",sets:4,repMin:10,repMax:12,rec:90,effort:"fail",effortLbl:"CEDIMENTO"},
+      {name:"Lat Pulldown presa larga",sets:3,repMin:8,repMax:10,rec:120,effort:"hold",effortLbl:"RIR 1–2"},
+      {name:"Seated Row (Pulley)",sets:3,repMin:8,repMax:10,rec:120,effort:"hold",effortLbl:"RIR 1–2"},
+      {name:"Alzate laterali ai cavi",sets:3,repMin:12,repMax:15,rec:90,effort:"fail",effortLbl:"CEDIMENTO"},
+      {name:"Push Down ai cavi",sets:3,repMin:10,repMax:12,rec:90,effort:"fail",effortLbl:"CEDIMENTO"},
+      {name:"Curl ai cavi",sets:3,repMin:10,repMax:12,rec:90,effort:"fail",effortLbl:"CEDIMENTO"}]},
+    {code:"MAR",title:"Lower A",exercises:[
+      {name:"Hack Squat",sets:3,repMin:6,repMax:8,rec:150,effort:"heavy",effortLbl:"RIR 2"},
+      {name:"Leg Extension",sets:3,repMin:10,repMax:12,rec:90,effort:"fail",effortLbl:"CEDIMENTO"},
+      {name:"Stacco rumeno (RDL)",sets:3,repMin:8,repMax:10,rec:150,effort:"heavy",effortLbl:"RIR 2"},
+      {name:"Leg Curl sdraiato",sets:3,repMin:8,repMax:10,rec:90,effort:"fail",effortLbl:"CEDIMENTO"},
+      {name:"Adductor Machine",sets:2,repMin:10,repMax:12,rec:90,effort:"fail",effortLbl:"CEDIMENTO"},
+      {name:"Hanging Leg Raise",sets:2,repMin:10,repMax:15,rec:60,effort:"core",effortLbl:"A SENSAZIONE"},
+      {name:"Curl manubri · braccia",sets:2,repMin:10,repMax:12,rec:90,effort:"fail",effortLbl:"CEDIMENTO"},
+      {name:"Push Down ai cavi · braccia",sets:2,repMin:10,repMax:12,rec:90,effort:"fail",effortLbl:"CEDIMENTO"}]},
+    {code:"MER",title:"Upper B",exercises:[
+      {name:"Chest Press declinata",sets:4,repMin:8,repMax:10,rec:120,effort:"hold",effortLbl:"RIR 1–2"},
+      {name:"Pec Deck (croci a macchina)",sets:3,repMin:10,repMax:12,rec:90,effort:"fail",effortLbl:"CEDIMENTO"},
+      {name:"Lat Pulldown presa neutra",sets:3,repMin:8,repMax:10,rec:120,effort:"hold",effortLbl:"RIR 1–2"},
+      {name:"Chest-supported Row",sets:3,repMin:8,repMax:10,rec:120,effort:"hold",effortLbl:"RIR 1–2"},
+      {name:"Alzate laterali ai cavi",sets:3,repMin:12,repMax:15,rec:90,effort:"fail",effortLbl:"CEDIMENTO"},
+      {name:"Reverse Pec Deck",sets:4,repMin:12,repMax:15,rec:90,effort:"fail",effortLbl:"CEDIMENTO"},
+      {name:"Curl panca inclinata",sets:3,repMin:10,repMax:12,rec:90,effort:"fail",effortLbl:"CEDIMENTO"}]},
+    {code:"VEN",title:"Lower B",exercises:[
+      {name:"Stacco rumeno (RDL)",sets:3,repMin:8,repMax:10,rec:150,effort:"heavy",effortLbl:"RIR 2"},
+      {name:"Leg Curl seduto",sets:3,repMin:8,repMax:10,rec:90,effort:"fail",effortLbl:"CEDIMENTO"},
+      {name:"Pressa 45",sets:3,repMin:8,repMax:10,rec:120,effort:"hold",effortLbl:"RIR 1–2"},
+      {name:"Leg Extension",sets:2,repMin:10,repMax:12,rec:90,effort:"fail",effortLbl:"CEDIMENTO"},
+      {name:"Adductor Machine",sets:2,repMin:10,repMax:12,rec:90,effort:"fail",effortLbl:"CEDIMENTO"},
+      {name:"Crunch ai cavi",sets:2,repMin:12,repMax:15,rec:60,effort:"core",effortLbl:"A SENSAZIONE"},
+      {name:"Curl ai cavi · braccia",sets:2,repMin:10,repMax:12,rec:90,effort:"fail",effortLbl:"CEDIMENTO"},
+      {name:"Extension overhead ai cavi · braccia",sets:2,repMin:10,repMax:12,rec:90,effort:"fail",effortLbl:"CEDIMENTO"}]},
+    {code:"SAB",title:"Spalle & Braccia",exercises:[
+      {name:"Shoulder Press macchina",sets:3,repMin:8,repMax:10,rec:120,effort:"hold",effortLbl:"RIR 1–2"},
+      {name:"Alzate laterali ai cavi",sets:4,repMin:12,repMax:15,rec:90,effort:"fail",effortLbl:"CEDIMENTO"},
+      {name:"Reverse Pec Deck",sets:4,repMin:12,repMax:15,rec:90,effort:"fail",effortLbl:"CEDIMENTO"},
+      {name:"Curl bilanciere / cavo",sets:3,repMin:8,repMax:10,rec:90,effort:"heavy",effortLbl:"RIR 1 bil. / ced. cavo"},
+      {name:"Push Down ai cavi",sets:3,repMin:10,repMax:12,rec:90,effort:"fail",effortLbl:"CEDIMENTO"},
+      {name:"Extension overhead ai cavi",sets:3,repMin:10,repMax:12,rec:90,effort:"fail",effortLbl:"CEDIMENTO"}]}
+  ]
+};
+
+let state = load();
+let curDay = 0;
+
+function load(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(raw){ const s = JSON.parse(raw); if(s && s.schede && s.active) return s; }
+  }catch(e){}
+  return { schede:{[DEFAULT_SCHEDA.id]:DEFAULT_SCHEDA}, active:DEFAULT_SCHEDA.id, logs:{} };
+}
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){ toast("Errore salvataggio: memoria piena?"); } }
+function scheda(){ return state.schede[state.active]; }
+function today(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+
+/* ============================== LOG ============================== */
+function exKey(di,ei){ return di+":"+ei; }
+function exLog(di,ei){
+  const sid = state.active;
+  if(!state.logs[sid]) state.logs[sid] = {};
+  if(!state.logs[sid][exKey(di,ei)]) state.logs[sid][exKey(di,ei)] = [];
+  return state.logs[sid][exKey(di,ei)];
+}
+function todayEntry(di,ei,create){
+  const log = exLog(di,ei);
+  let e = log.find(x=>x.date===today());
+  if(!e && create){
+    e = {date:today(), sets:Array.from({length:scheda().days[di].exercises[ei].sets},()=>({}))};
+    log.push(e); log.sort((a,b)=>a.date<b.date?-1:1);
+  }
+  return e;
+}
+function lastEntry(di,ei){
+  const log = exLog(di,ei);
+  const past = log.filter(e=>e.date!==today() && e.sets.some(s=>s.r!=null));
+  return past.length ? past[past.length-1] : null;
+}
+/* Doppia progressione: range saturo = tutte le serie al max del range nell'ultima seduta */
+function saturated(entry, ex){
+  if(!entry) return false;
+  const done = entry.sets.filter(s=>s.r!=null);
+  return done.length >= ex.sets && done.every(s=>s.r >= ex.repMax);
+}
+function fmtEntry(e){
+  const ws = [...new Set(e.sets.filter(s=>s.w!=null).map(s=>s.w))];
+  const reps = e.sets.map(s=>s.r!=null?s.r:"–").join("·");
+  const rirs = [...new Set(e.sets.filter(s=>s.rir!=null).map(s=>s.rir))];
+  return (ws.length?ws.join("/")+"kg · ":"") + reps + (rirs.length?" · RIR "+rirs.join("/"):"");
+}
+
+/* ============================== RENDER ============================== */
+const $ = s=>document.querySelector(s);
+function esc(t){ return String(t).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function renderAll(){
+  const sel = $("#schedaSel");
+  sel.innerHTML = Object.values(state.schede).map(s=>`<option value="${esc(s.id)}"${s.id===state.active?" selected":""}>${esc(s.name)}</option>`).join("");
+  $("#dateLbl").textContent = today();
+  renderTabs(); renderDay();
+}
+function renderTabs(){
+  const sc = scheda();
+  if(curDay >= sc.days.length) curDay = 0;
+  $("#tabs").innerHTML = sc.days.map((d,i)=>
+    `<button class="tab${i===curDay?" on":""}" data-i="${i}">${esc(d.code)} <span class="tt">${esc(d.title)}</span></button>`).join("");
+  $("#tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{curDay=+b.dataset.i;renderTabs();renderDay();});
+}
+function renderDay(){
+  const sc = scheda(), day = sc.days[curDay];
+  if(!day){ $("#dayView").innerHTML='<div class="empty">Nessun giorno nella scheda</div>'; return; }
+  $("#dayView").innerHTML = day.exercises.map((ex,ei)=>{
+    const last = lastEntry(curDay,ei);
+    const sat = saturated(last,ex);
+    const cur = todayEntry(curDay,ei,false);
+    const lastW = last ? last.sets.filter(s=>s.w!=null).map(s=>s.w) : [];
+    let lastHtml;
+    if(!last) lastHtml = `<span class="stay">prima seduta → parti al minimo del range</span>`;
+    else if(sat) lastHtml = `<span>ultima: ${esc(fmtEntry(last))}</span><span class="up">RANGE SATURO → SALI ▴</span>`;
+    else lastHtml = `<span>ultima: ${esc(fmtEntry(last))}</span><span class="stay">→ aggiungi reps</span>`;
+    const copyBtn = lastW.length && !sat ? `<button data-copy="${ei}">peso ⟳</button>` : "";
+    const rows = Array.from({length:ex.sets},(_,si)=>{
+      const s = cur ? (cur.sets[si]||{}) : {};
+      const ls = last ? (last.sets[si]||{}) : {};
+      const dn = (s.r!=null) ? " done" : "";
+      return `<div class="sn">${si+1}</div>
+        <input class="ghost${dn}" type="number" inputmode="decimal" step="0.5" min="0" data-f="w" data-e="${ei}" data-s="${si}"
+          value="${s.w!=null?s.w:""}" placeholder="${ls.w!=null?ls.w:"kg"}">
+        <input class="ghost${dn}" type="number" inputmode="numeric" min="0" data-f="r" data-e="${ei}" data-s="${si}"
+          value="${s.r!=null?s.r:""}" placeholder="${ls.r!=null?ls.r:ex.repMin+"–"+ex.repMax}">
+        <input class="ghost${dn}" type="number" inputmode="numeric" min="0" max="5" data-f="rir" data-e="${ei}" data-s="${si}"
+          value="${s.rir!=null?s.rir:""}" placeholder="${ls.rir!=null?ls.rir:"RIR"}">`;
+    }).join("");
+    return `<div class="exCard">
+      <div class="exHead">
+        <span class="exName" data-hist="${ei}">${esc(ex.name)} <small>›</small></span>
+        <span class="exTarget">${ex.sets}×${ex.repMin}–${ex.repMax} · ${ex.rec?ex.rec+"s":""}</span>
+        <span class="pill ${esc(ex.effort)}">${esc(ex.effortLbl||ex.effort)}</span>
+      </div>
+      <div class="lastLine">${lastHtml}${copyBtn}</div>
+      <div class="setGrid">
+        <div class="lab">#</div><div class="lab">Carico kg</div><div class="lab">Reps</div><div class="lab">RIR</div>
+        ${rows}
+      </div>
+    </div>`;
+  }).join("");
+
+  $("#dayView").querySelectorAll("input").forEach(inp=>{
+    inp.addEventListener("change",onSetInput);
+  });
+  $("#dayView").querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>{
+    const ei=+b.dataset.copy, last=lastEntry(curDay,ei), e=todayEntry(curDay,ei,true);
+    last.sets.forEach((s,i)=>{ if(s.w!=null && e.sets[i]) e.sets[i].w=s.w; });
+    save(); renderDay(); toast("Pesi dell'ultima seduta copiati");
+  });
+  $("#dayView").querySelectorAll("[data-hist]").forEach(el=>el.onclick=()=>openHistory(curDay,+el.dataset.hist));
+}
+function onSetInput(ev){
+  const t=ev.target, ei=+t.dataset.e, si=+t.dataset.s, f=t.dataset.f;
+  const e = todayEntry(curDay,ei,true);
+  const v = t.value===""?null:parseFloat(t.value);
+  if(!e.sets[si]) e.sets[si]={};
+  e.sets[si][f]=v;
+  save();
+  if(f==="r") renderDay(); // aggiorna stato "done" e badge
+}
+
+/* ============================== STORICO ============================== */
+function openHistory(di,ei){
+  const ex = scheda().days[di].exercises[ei];
+  const log = exLog(di,ei).slice().reverse();
+  const rows = log.map(e=>{
+    const sat = saturated(e,ex);
+    return `<tr><td>${esc(e.date)}</td><td>${esc(fmtEntry(e))}</td><td class="${sat?"up":""}">${sat?"saturo ▴":""}</td></tr>`;
+  }).join("");
+  openSheet(`<h2>${esc(ex.name)}<button data-close>chiudi ✕</button></h2>
+    <div class="mSec">
+      <h3>${esc(scheda().days[di].code)} · ${ex.sets}×${ex.repMin}–${ex.repMax} · ${esc(ex.effortLbl||"")}</h3>
+      ${log.length?`<table class="histTable"><thead><tr><th>Data</th><th>Carico · Reps · RIR</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
+        :'<div class="empty">Nessuna seduta registrata</div>'}
+      <p style="margin-top:10px">Log separato per giorno: lo stesso esercizio su un altro giorno progredisce indipendentemente.</p>
+    </div>`);
+}
+
+/* ============================== GESTIONE SCHEDE ============================== */
+const JSON_HINT = `{
+ "name": "Nome scheda",
+ "days": [
+  {"code":"LUN","title":"Upper A","exercises":[
+    {"name":"Chest Press","sets":3,"repMin":6,"repMax":8,"rec":120,"effort":"hold","effortLbl":"RIR 1–2"}
+  ]}
+ ]
+}`;
+function openManage(){
+  const list = Object.values(state.schede).map(s=>
+    `<option value="${esc(s.id)}"${s.id===state.active?" selected":""}>${esc(s.name)}</option>`).join("");
+  openSheet(`<h2>Schede & Dati<button data-close>chiudi ✕</button></h2>
+    <div class="mSec"><h3>Carica scheda da file HTML</h3>
+      <p>Seleziona il file HTML della scheda (formato "protocollo"): giorni, esercizi, serie×reps, recuperi e sforzo vengono letti automaticamente.</p>
+      <button class="btn" id="mLoadHtml">SCEGLI FILE HTML</button></div>
+    <div class="mSec"><h3>Incolla scheda JSON</h3>
+      <textarea id="mJson" placeholder='${esc(JSON_HINT)}'></textarea>
+      <p>effort: "fail" (cedimento) · "hold" (RIR 1–2) · "heavy" (RIR 2) · "core"</p>
+      <button class="btn" id="mLoadJson">IMPORTA JSON</button></div>
+    <div class="mSec"><h3>Schede salvate</h3>
+      <select id="mSel" style="width:100%;font-family:var(--mono);font-size:12px;padding:8px;border:1px solid var(--line);border-radius:2px;background:#FDFDFD;">${list}</select>
+      <button class="btn ghostb" id="mUse" style="margin-top:8px">USA QUESTA SCHEDA</button>
+      <button class="btn danger" id="mDel" style="margin-top:6px">ELIMINA SCHEDA (log inclusi)</button></div>
+    <div class="mSec"><h3>Backup</h3>
+      <p>I dati vivono solo in questo browser. Esporta un backup periodicamente.</p>
+      <button class="btn ghostb" id="mExp">ESPORTA BACKUP JSON</button>
+      <button class="btn ghostb" id="mImp" style="margin-top:6px">RIPRISTINA DA BACKUP</button></div>`);
+  $("#mLoadHtml").onclick=()=>$("#fileHtml").click();
+  $("#mLoadJson").onclick=()=>{
+    try{
+      const sc = normalizeScheda(JSON.parse($("#mJson").value));
+      addScheda(sc); closeSheet(); toast("Scheda importata: "+sc.name);
+    }catch(err){ toast("JSON non valido: "+err.message); }
+  };
+  $("#mUse").onclick=()=>{ state.active=$("#mSel").value; save(); closeSheet(); renderAll(); };
+  $("#mDel").onclick=()=>{
+    const id=$("#mSel").value;
+    if(Object.keys(state.schede).length<=1){ toast("Non puoi eliminare l'unica scheda"); return; }
+    if(!confirm("Eliminare scheda e relativi log?")) return;
+    delete state.schede[id]; delete state.logs[id];
+    if(state.active===id) state.active=Object.keys(state.schede)[0];
+    save(); closeSheet(); renderAll();
+  };
+  $("#mExp").onclick=exportBackup;
+  $("#mImp").onclick=()=>$("#fileBackup").click();
+}
+function addScheda(sc){
+  state.schede[sc.id]=sc; state.active=sc.id; save(); renderAll();
+}
+function normalizeScheda(o){
+  if(!o || !Array.isArray(o.days) || !o.days.length) throw new Error("manca days[]");
+  const days = o.days.map((d,di)=>({
+    code:String(d.code||"G"+(di+1)), title:String(d.title||""),
+    exercises:(d.exercises||[]).map(e=>{
+      if(!e.name) throw new Error("esercizio senza name");
+      const sets=+e.sets||3, repMin=+e.repMin||8, repMax=+e.repMax||repMin;
+      return {name:String(e.name),sets,repMin,repMax:Math.max(repMin,repMax),
+        rec:+e.rec||0, effort:["fail","hold","heavy","core"].includes(e.effort)?e.effort:"hold",
+        effortLbl:e.effortLbl?String(e.effortLbl):null};
+    })
+  })).filter(d=>d.exercises.length);
+  if(!days.length) throw new Error("nessun esercizio trovato");
+  return {id:"s"+Date.now(), name:String(o.name||"Scheda "+today()), days};
+}
+
+/* ---- parser HTML formato "protocollo" ---- */
+function parseSchedaHTML(text, fallbackName){
+  const doc = new DOMParser().parseFromString(text,"text/html");
+  let days = [];
+  doc.querySelectorAll(".day").forEach(dv=>{
+    const code = dv.querySelector(".day-h .d")?.textContent.trim()||"";
+    const title = dv.querySelector(".day-h .t")?.textContent.trim()||"";
+    const exercises = [];
+    dv.querySelectorAll("tbody tr").forEach(tr=>{
+      const ex = parseRow(tr);
+      if(ex) exercises.push(ex);
+    });
+    if(exercises.length) days.push({code,title,exercises});
+  });
+  if(!days.length){ // fallback generico: qualsiasi tabella con righe esercizio
+    doc.querySelectorAll("table").forEach((tb,ti)=>{
+      const exercises=[];
+      tb.querySelectorAll("tbody tr, tr").forEach(tr=>{ const ex=parseRow(tr); if(ex) exercises.push(ex); });
+      if(exercises.length>1) days.push({code:"G"+(days.length+1),title:"Tabella "+(ti+1),exercises});
+    });
+  }
+  if(!days.length) throw new Error("nessuna tabella esercizi riconosciuta");
+  const kick = doc.querySelector(".kicker")?.textContent.trim();
+  const name = kick || doc.querySelector("title")?.textContent.trim() || fallbackName || "Scheda importata";
+  return normalizeScheda({name, days});
+}
+function parseRow(tr){
+  const tds = tr.querySelectorAll("td");
+  if(tds.length<2) return null;
+  const exTd = tr.querySelector("td.ex") || tds[0];
+  const name = exTd.textContent.replace(/\s+/g," ").trim();
+  if(!name) return null;
+  // cerca pattern "3×6–8" in una qualsiasi cella
+  let sets=null,repMin=null,repMax=null,rec=0;
+  for(const td of tds){
+    const t = td.textContent.trim();
+    let m = t.match(/(\d+)\s*[×xX]\s*(\d+)\s*[–\-—]\s*(\d+)/);
+    if(m){ sets=+m[1]; repMin=+m[2]; repMax=+m[3]; continue; }
+    m = t.match(/^(\d+)\s*[×xX]\s*(\d+)$/);
+    if(m && sets==null){ sets=+m[1]; repMin=repMax=+m[2]; continue; }
+    m = t.match(/^(\d+)\s*s$/i);
+    if(m){ rec=+m[1]; }
+  }
+  if(sets==null) return null;
+  const pill = tr.querySelector(".pill");
+  let effort="hold", effortLbl=null;
+  if(pill){
+    effortLbl = pill.textContent.trim();
+    for(const c of ["fail","hold","heavy","core"]) if(pill.classList.contains(c)) effort=c;
+  }
+  return {name,sets,repMin,repMax,rec,effort,effortLbl};
+}
+
+/* ============================== BACKUP ============================== */
+function exportBackup(){
+  const blob = new Blob([JSON.stringify(state,null,1)],{type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "gymlog-backup-"+today()+".json";
+  a.click(); URL.revokeObjectURL(a.href);
+  toast("Backup esportato");
+}
+function importBackup(text){
+  const s = JSON.parse(text);
+  if(!s.schede || !s.active || !s.logs) throw new Error("formato backup non valido");
+  state = s; save(); closeSheet(); renderAll(); toast("Backup ripristinato");
+}
+
+/* ============================== SHEET / TOAST ============================== */
+function openSheet(html){
+  $("#sheet").innerHTML = html;
+  $("#overlay").classList.add("show");
+  $("#sheet").querySelectorAll("[data-close]").forEach(b=>b.onclick=closeSheet);
+}
+function closeSheet(){ $("#overlay").classList.remove("show"); }
+$("#overlay").addEventListener("click",e=>{ if(e.target.id==="overlay") closeSheet(); });
+let toastT;
+function toast(msg){
+  const t=$("#toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),2600);
+}
+
+/* ============================== EVENTI GLOBALI ============================== */
+$("#btnManage").onclick=openManage;
+$("#schedaSel").onchange=e=>{ state.active=e.target.value; save(); renderAll(); };
+$("#fileHtml").addEventListener("change",async e=>{
+  const f=e.target.files[0]; e.target.value="";
+  if(!f) return;
+  try{
+    const sc = parseSchedaHTML(await f.text(), f.name.replace(/\.html?$/i,""));
+    addScheda(sc); closeSheet();
+    toast("Scheda caricata: "+sc.name+" ("+sc.days.length+" giorni)");
+  }catch(err){ toast("Errore lettura scheda: "+err.message); }
+});
+$("#fileBackup").addEventListener("change",async e=>{
+  const f=e.target.files[0]; e.target.value="";
+  if(!f) return;
+  try{ importBackup(await f.text()); }
+  catch(err){ toast("Errore backup: "+err.message); }
+});
+
+/* apri sul giorno della settimana corrente se presente */
+(function initDay(){
+  const map=["DOM","LUN","MAR","MER","GIO","VEN","SAB"];
+  const code=map[new Date().getDay()];
+  const i=scheda().days.findIndex(d=>d.code.toUpperCase().startsWith(code));
+  if(i>=0) curDay=i;
+})();
+renderAll();
+</script>
+</body>
+</html>
